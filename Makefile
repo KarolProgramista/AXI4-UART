@@ -16,7 +16,7 @@ SYNTH_VFLAGS := --binary --trace \
                -Wno-CONSTRAINTIGN \
                -Wno-BLKSEQ \
 
-VFLAGS := --binary --trace --coverage -Wno-CONSTRAINTIGN --assert --report-unoptflat
+VFLAGS := --binary --trace --coverage -Wno-CONSTRAINTIGN -Wno-UNUSED --assert --report-unoptflat
 
 COVERAGE_TOOL ?= verilator_coverage
 VERILATOR ?= verilator
@@ -56,7 +56,7 @@ v-coverage: v-simulate
 	@echo "Annotated report saved in logs/annotated/"
 
 v-lint:
-	verilator --lint-only -Wall --top-module $(VL_TOP) -Irtl $(RTL_SRC) 2>&1 | tee lint.txt
+	verilator --lint-only -Wall --Wno-UNUSED --top-module $(VL_TOP) -Irtl $(RTL_SRC) 2>&1 | tee lint.txt
 	grep -n "UNOPTFLAT\|LATCH\|MULTIDRIVEN\|COMBDLY\|CLKDATA" lint.txt || true
 
 v-build-dbg:

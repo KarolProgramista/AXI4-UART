@@ -1,14 +1,38 @@
-module sync_fifo 
+module sync_fifo
     #(parameter int DATA_WIDTH = 8, parameter int DEPTH = 16)
-    (clk, reset, data_in, we, advance, data_out, full);
+    (clk, reset_n, data_in, we, advance, data_out, full, empty);
     
+    localparam int PtrWidth = $clog(DEPTH);
+
     input logic clk;
-    input logic reset;
+    input logic reset_n;
 
-    input [DATA_WIDTH-1:0] data_in;
-    input we;
-    input advance;
+    input logic [DATA_WIDTH-1:0] data_in;
+    input logic we;
+    input logic advance;
 
-    output [DATA_WIDTH-1:0] data_out;
-    output full;
+    output logic [DATA_WIDTH-1:0] data_out;
+    output logic full;
+    output logic empty;
+    
+    logic [DATA_WIDTH-1:0] queue [DEPTH];
+    logic [PtrWidth-1:0] r_ptr;
+    logic [PtrWidth-1:0] w_ptr;
+
+    assign empty = (r_ptr == w_ptr);
+    assign full = r_ptr > w_ptr ? (r_ptr-w_ptr == DEPTH-1) : (w_ptr-r_ptr == DEPTH-1);
+
+    assign data_out = queue[r_ptr];
+
+    always @(posedge clk or posedge reset_n) begin
+        if (reset_n) begin
+            r_ptr <= PtrWidth'(0);
+            w_ptr <= PtrWidth'(0);
+        end else begin
+            if (advance && !empty) begin
+                r_ptr <= r_ptr + 1;
+            end
+        end
+    end
+
 endmodule
