@@ -7,4 +7,6 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
     logic [UART_CTRL_S:0] ctrl;
 
     logic [7:0] rec_word;
-endmodule
+
+    
+endmodule   
