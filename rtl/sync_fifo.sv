@@ -20,7 +20,7 @@ module sync_fifo
     logic [PtrWidth-1:0] w_ptr;
 
     assign empty = (r_ptr == w_ptr);
-    assign full = /*r_ptr > w_ptr ? (r_ptr-w_ptr == PtrWidth'(DEPTH)-1) : */ (w_ptr-r_ptr == PtrWidth'(DEPTH-1));
+    assign full = (w_ptr-r_ptr == PtrWidth'(DEPTH-1));
 
     assign data_out = queue[r_ptr];
 
