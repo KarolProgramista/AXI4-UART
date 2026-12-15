@@ -1,7 +1,7 @@
 import uart_pkg::*;
 
 module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
-            (axi4_if.slave cpu_if, output logic irq);
+            (axi4_if.slave cpu_if, output logic irq, output logic tx, input logic rx);
 
     
     logic [7:0] tx_data;
@@ -22,8 +22,12 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
     logic tx_reset_n;
 
     logic [3:0] sampling_ctr;
+    logic [4:0] bit_ctr;
     logic [15:0] baud_ctr;
     logic [15:0] sampling_baud_div;
+
+    logic rx_busy;
+    logic rx_start;
 
     sync_fifo #(8, TX_DEPTH) tx_fifo 
         (.clk(cpu_if.aclk), .reset_n(tx_reset_n), .data_in(tx_data), .we(tx_we), .advance(tx_advance), 
@@ -39,6 +43,53 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
     assign tx_reset_n = ~ctrl[UART_CTRL_TX_RST] & cpu_if.aresetn;
     assign sampling_baud_div = baud_div/16'(UART_OVERSAMPLING_RATE);
     assign cpu_if.bvalid = cpu_if.aresetn ? 1 : 0;
+
+    always_ff @(posedge cpu_if.aclk or negedge cpu_if.aresetn) begin
+        if (!cpu_if.aresetn) begin
+            rx_busy <= 0;
+            baud_ctr <= 16'h0;
+            bit_ctr <= 4'h0;
+            sampling_ctr <= 4'h0;
+            rec_word <= 8'h00;
+            rx_start <= 0;
+        end else begin
+            if (!rx_busy && !rx) begin
+                rx_busy <= 1;
+                rx_start <= 1;
+                baud_ctr <= 16'h0;
+                bit_ctr <= 5'h0;
+                sampling_ctr <= 4'h0;
+                rec_word <= 8'h00;
+            end else if (rx_busy) begin
+                if (rx_start && sampling_ctr == 4'(UART_OVERSAMPLING_RATE/2 - 1)) begin
+                    if (rx)
+                        rx_busy <= 0;
+                    else begin
+                        sampling_ctr <= 4'h0;
+                        baud_ctr <= 16'h0;
+                        rx_start <= 0;
+                    end
+                end else if (sampling_ctr == 4'(UART_OVERSAMPLING_RATE - 1)) begin
+                    if (bit_ctr == 5'h8) begin
+                        rx_busy <= 0;
+                        rx_we <= 1;
+                    end
+                    end else begin
+                        sampling_ctr <= 4'h0;
+                        bit_ctr <= bit_ctr + 1;
+                        rec_word[bit_ctr] <= rx;
+                    end
+                end
+                if (baud_ctr == sampling_baud_div - 1) begin
+                    baud_ctr <= 16'h0;
+                    sampling_ctr <= sampling_ctr + 1; 
+                end else begin
+                    baud_ctr <= baud_ctr + 1;
+                end
+            end
+
+        end
+    end
 
     // AR
     always_ff @(posedge cpu_if.aclk or negedge cpu_if.aresetn) begin
@@ -97,16 +148,17 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
             if (cpu_if.wvalid && !cpu_if.wready) begin
                 cpu_if.wready <= 1;
                 unique case (write_reg_addr)
-                UART_REG_TX_DATA: tx_data <= 8'(decode_wdata(tx_data));
+                UART_REG_TX_DATA: tx_data <= 8'(decode_wdata(tx_data)); tx_we <= 1;
                 UART_REG_RX_DATA: ; // RX data register is read-only, no write operation
                 UART_REG_STATUS: ; // Status register is read-only, no write operation
-                UART_REG_CONTROL: ctrl <= UART_CTRL_S'(decode_wdata(ctrl));
-                UART_REG_BAUD_DIV: baud_div <= 16'(decode_wdata(baud_div, .len(8'h2)));
-                default: ;
+                UART_REG_CONTROL: ctrl <= UART_CTRL_S'(decode_wdata(ctrl)); tx_we <= 0;
+                UART_REG_BAUD_DIV: baud_div <= 16'(decode_wdata(baud_div, .len(8'h2))); tx_we <= 0;
+                default: tx_we <= 0;
                 endcase
             end
             else begin
                 cpu_if.wready <= 0;
+                tx_we <= 0;
             end
         end
     end
@@ -116,6 +168,7 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
         if (!cpu_if.aresetn) begin
             tx_advance <= 0;
             rx_advance <= 0;
+            irq <= 0;
         end else begin
             if (cpu_if.wvalid && !cpu_if.wready && write_reg_addr == UART_REG_CONTROL) begin
                 if (!tx_advance)
