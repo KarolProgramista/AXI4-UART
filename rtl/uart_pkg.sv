@@ -7,7 +7,7 @@ package uart_pkg;
        UART_REG_BAUD_DIV = 5'h10
     } uart_reg_addr_e;
     
-    localparam int UART_STAT_S              = 6;
+    localparam int UART_STAT_S              = 8;
     localparam int UART_STAT_TX_FULL_BIT    = 0;
     localparam int UART_STAT_TX_EMPTY_BIT   = 1;
     localparam int UART_STAT_RX_EMPTY_BIT   = 2;
@@ -15,7 +15,7 @@ package uart_pkg;
     localparam int UART_STAT_FRAME_ERR_BIT  = 4;
     localparam int UART_STAT_OVERRUN_BIT    = 5;
 
-    localparam int UART_CTRL_S                = 7;
+    localparam int UART_CTRL_S                = 8;
     localparam int UART_CTRL_TX_PUSH_BIT        = 0;
     localparam int UART_CTRL_RX_POP_BIT   = 1;
     localparam int UART_CTRL_TX_EMPTY_IE      = 2; 
@@ -25,6 +25,8 @@ package uart_pkg;
     localparam int UART_CTRL_RX_RST           = 6;
     localparam int UART_CTRL_TX_RST           = 7;
 
-    localparam int DEFAULT_CTRL = 4'b0000;
+    localparam logic [UART_CTRL_S-1:0] DEFAULT_CTRL = 8'h00;
+
+    localparam int UART_OVERSAMPLING_RATE = 16;
 
 endpackage : uart_pkg

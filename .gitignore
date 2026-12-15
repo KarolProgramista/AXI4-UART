@@ -16,7 +16,7 @@ xsim.dir/
 *.wave
 *.fst
 !synth.log
-
+**/.vscode
 coverage.dat
 coverage.info
 coverage_html/
