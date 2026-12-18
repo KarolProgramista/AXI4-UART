@@ -1,5 +1,6 @@
 import uart_pkg::*;
 
+// TODO: Split status into spearete regs for synth
 module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
             (axi4_if.slave cpu_if, output logic irq, output logic tx, input logic rx);
     logic [7:0] tx_data;
