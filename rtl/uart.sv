@@ -51,6 +51,11 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
     assign rx_sampling_baud_div = baud_div/16'(UART_OVERSAMPLING_RATE);
     assign cpu_if.rresp = 2'b00;
 
+    assign irq = cpu_if.aresetn ? (ctrl[UART_CTRL_TX_EMPTY_IE] && status[UART_STAT_TX_EMPTY_BIT]) ||
+                 (ctrl[UART_CTRL_RX_NEMPTY_IE] && !status[UART_STAT_RX_EMPTY_BIT]) ||
+                 (ctrl[UART_CTRL_RX_FULL_IE] && status[UART_STAT_RX_FULL_BIT]) ||
+                 (ctrl[UART_CTRL_ERR_IE] && (status[UART_STAT_FRAME_ERR_BIT] || status[UART_STAT_OVERRUN_BIT])) 
+                 : 1'b0;
 
     always_ff @(posedge cpu_if.aclk or negedge cpu_if.aresetn) begin
         if (!cpu_if.aresetn) begin
@@ -237,7 +242,6 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
         if (!cpu_if.aresetn) begin
             tx_we <= 0;
             rx_advance <= 0;
-            irq <= 0;
         end else begin
             if (update_control) begin
                 if (!tx_we)
@@ -253,19 +257,6 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
                 tx_we <= 0;
                 rx_advance <= 0;
             end
-
-            if (!irq) begin
-                if (ctrl[UART_CTRL_TX_EMPTY_IE] && status[UART_STAT_TX_EMPTY_BIT])
-                    irq <= 1;
-                else if (ctrl[UART_CTRL_RX_NEMPTY_IE] && !status[UART_STAT_RX_EMPTY_BIT])
-                    irq <= 1;
-                else if (ctrl[UART_CTRL_RX_FULL_IE] && status[UART_STAT_RX_FULL_BIT])
-                    irq <= 1;
-                else if (ctrl[UART_CTRL_ERR_IE] && (status[UART_STAT_FRAME_ERR_BIT] || status[UART_STAT_OVERRUN_BIT]))
-                    irq <= 1;
-            
-            end else
-                irq <= 0;
         end
     end
 

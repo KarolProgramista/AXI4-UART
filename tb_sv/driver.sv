@@ -32,7 +32,41 @@ class driver;
     task drive_transaction(transaction tr);
         @(posedge vif.aclk);
         #1;
-        //TODO: Drive transaciton
+        if (tr.addr == UART_REG_TX_DATA || tr.addr == UART_REG_CONTROL) begin
+            write(tr);
+        end else if (tr.addr == UART_REG_RX_DATA || tr.addr == UART_REG_STATUS) begin
+            read(tr);
+        end
+    endtask
+
+    task write(transaction tr);
+        vif.awaddr <= 32'(tr.addr);
+        vif.awvalid <= 1'b1;
+        vif.wdata <= {24'b0, tr.data};
+        vif.wvalid <= 1'b1;
+        @(posedge vif.aclk);
+        while (!(vif.awready && vif.wready)) begin
+            @(posedge vif.aclk);
+        end
+        vif.awvalid <= 1'b0;
+        vif.wvalid <= 1'b0;
+    endtask
+
+    task read(transaction tr);
+        vif.araddr <= 32'(tr.addr);
+        vif.arvalid <= 1'b1;
+        @(posedge vif.aclk);
+        while (!vif.arready) begin
+            @(posedge vif.aclk);
+        end
+        vif.arvalid <= 1'b0;
+        @(posedge vif.aclk);
+        while (!vif.rvalid) begin
+            @(posedge vif.aclk);
+        end
+        vif.rready <= 1'b1;
+        @(posedge vif.aclk);
+        vif.rready <= 1'b0;
     endtask
 
 endclass

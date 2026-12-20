@@ -18,7 +18,12 @@ class monitor;
 
                 tr = new();
 
-                //TODO: Collect transaction data from AXI4 if
+                tr.addr = uart_reg_addr_e'(vif.araddr);
+                if (tr.addr == UART_REG_RX_DATA || tr.addr == UART_REG_STATUS) begin
+                    tr.data =vif.rdata[7:0];
+                end else if (tr.addr == UART_REG_TX_DATA || tr.addr == UART_REG_CONTROL) begin
+                    tr.data = vif.wdata[7:0];
+                end
 
                 tr.display("MONITOR");
 
