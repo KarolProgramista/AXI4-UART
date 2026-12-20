@@ -16,14 +16,12 @@ package uart_pkg;
     localparam int UART_STAT_OVERRUN_BIT    = 5;
 
     localparam int UART_CTRL_S                = 8;
-    localparam int UART_CTRL_TX_PUSH_BIT        = 0;
-    localparam int UART_CTRL_RX_POP_BIT   = 1;
-    localparam int UART_CTRL_TX_EMPTY_IE      = 2; 
-    localparam int UART_CTRL_RX_NEMPTY_IE     = 3;
-    localparam int UART_CTRL_RX_FULL_IE       = 4;
-    localparam int UART_CTRL_ERR_IE           = 5;
-    localparam int UART_CTRL_RX_RST           = 6;
-    localparam int UART_CTRL_TX_RST           = 7;
+    localparam int UART_CTRL_TX_EMPTY_IE      = 0; 
+    localparam int UART_CTRL_RX_NEMPTY_IE     = 1;
+    localparam int UART_CTRL_RX_FULL_IE       = 2;
+    localparam int UART_CTRL_ERR_IE           = 3;
+    localparam int UART_CTRL_RX_RST           = 4;
+    localparam int UART_CTRL_TX_RST           = 5;
 
     localparam logic [UART_CTRL_S-1:0] DEFAULT_CTRL = 8'h00;
 

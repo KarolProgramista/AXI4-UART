@@ -33,9 +33,17 @@ class driver;
         @(posedge vif.aclk);
         #1;
         if (tr.addr == UART_REG_TX_DATA || tr.addr == UART_REG_CONTROL) begin
+
             write(tr);
         end else if (tr.addr == UART_REG_RX_DATA || tr.addr == UART_REG_STATUS) begin
-            read(tr);
+
+        end
+    endtask
+
+    task wait_for_tx_nempty();
+        @(posedge vif.aclk);
+        while (vif.rdata[UART_STAT_TX_EMPTY_BIT]) begin
+            @(posedge vif.aclk);
         end
     endtask
 
@@ -52,7 +60,7 @@ class driver;
         vif.wvalid <= 1'b0;
     endtask
 
-    task read(transaction tr);
+    task read(transaction tr, output logic [31:0] rdata);
         vif.araddr <= 32'(tr.addr);
         vif.arvalid <= 1'b1;
         @(posedge vif.aclk);
@@ -66,6 +74,7 @@ class driver;
         end
         vif.rready <= 1'b1;
         @(posedge vif.aclk);
+        rdata = vif.rdata;
         vif.rready <= 1'b0;
     endtask
 

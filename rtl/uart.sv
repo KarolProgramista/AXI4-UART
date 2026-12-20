@@ -34,7 +34,7 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
     logic [3:0] tx_bit_ctr;
     logic [15:0] tx_baud_ctr;
 
-    logic update_control;
+    logic loaded_address;
 
     sync_fifo #(8, TX_DEPTH) tx_fifo 
         (.clk(cpu_if.aclk), .reset_n(tx_reset_n), .data_in(tx_data), .we(tx_we), .advance(tx_advance), 
@@ -165,13 +165,23 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
         if (!cpu_if.aresetn) begin
             cpu_if.arready <= 0;
             read_reg_addr <= UART_REG_TX_DATA;
+            loaded_address <= 0;
+            rx_advance <= 0;
         end else begin
            if (cpu_if.arvalid && !cpu_if.arready) begin
                cpu_if.arready <= 1;
                read_reg_addr <= uart_reg_addr_e'(cpu_if.araddr);
+               loaded_address <= 1;
            end else begin
                cpu_if.arready <= 0;
            end
+
+            if (loaded_address && cpu_if.rready && !rx_advance) begin
+               rx_advance <= 1;
+               loaded_address <= 0;
+            end else begin
+                rx_advance <= 0;
+            end
         end
     end
 
@@ -183,7 +193,6 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
         end else begin
             cpu_if.rvalid = 1;
             unique case (read_reg_addr)
-                UART_REG_TX_DATA: cpu_if.rdata = 32'(tx_data);
                 UART_REG_RX_DATA: cpu_if.rdata = 32'(rx_data);
                 UART_REG_STATUS: cpu_if.rdata = 32'(status);
                 UART_REG_CONTROL: cpu_if.rdata = 32'(ctrl);
@@ -212,50 +221,29 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
     always_ff @(posedge cpu_if.aclk or negedge cpu_if.aresetn) begin
         if (!cpu_if.aresetn) begin
             cpu_if.wready <= 0;
-            update_control <= 0;
             ctrl <= DEFAULT_CTRL;
+            tx_we <= 0;
+            baud_div <= 16'd16;
         end else begin
             if (cpu_if.wvalid && !cpu_if.wready) begin
                 cpu_if.wready <= 1;
                 cpu_if.bvalid <= 1;
                 cpu_if.bresp <= 2'b00;
-                update_control <= 0;
+                
+                tx_we <= 0;
                 unique case (write_reg_addr)
-                UART_REG_TX_DATA: tx_data <= 8'(decode_wdata(tx_data)); 
-                UART_REG_CONTROL: begin 
-                    ctrl <= UART_CTRL_S'(decode_wdata(ctrl));
-                    update_control <= 1;
+                UART_REG_TX_DATA: begin
+                    tx_data <= 8'(decode_wdata(tx_data));
+                    tx_we <= 1;
                 end
+                UART_REG_CONTROL: ctrl <= UART_CTRL_S'(decode_wdata(ctrl));
                 UART_REG_BAUD_DIV: baud_div <= 16'(decode_wdata(baud_div, .len(8'h2))); 
                 default: cpu_if.bresp <= 2'b10;
                 endcase
             end else begin
                 cpu_if.wready <= 0;
                 cpu_if.bvalid <= 0;
-                update_control <= 0;
-            end
-        end
-    end
-
-    // CONTROL
-    always_ff @(posedge cpu_if.aclk or negedge cpu_if.aresetn) begin
-        if (!cpu_if.aresetn) begin
-            tx_we <= 0;
-            rx_advance <= 0;
-        end else begin
-            if (update_control) begin
-                if (!tx_we)
-                    tx_we <= ctrl[UART_CTRL_TX_PUSH_BIT];
-                else
-                    tx_we <= 0;
-                
-                if (!rx_advance)
-                    rx_advance <= ctrl[UART_CTRL_RX_POP_BIT];
-                else
-                    rx_advance <= 0;
-            end else begin
                 tx_we <= 0;
-                rx_advance <= 0;
             end
         end
     end
