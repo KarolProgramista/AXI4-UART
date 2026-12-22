@@ -16,10 +16,10 @@ class axi_helper;
         vif.bready <= 1'b0;
     endfunction
 
-    task write(transaction tr);
-        vif.awaddr <= 32'(tr.addr);
+    task write(input logic [31:0] addr, input logic [31:0] wdata);
+        vif.awaddr <= addr;
         vif.awvalid <= 1'b1;
-        vif.wdata <= {24'b0, tr.data};
+        vif.wdata <= wdata;
         vif.wvalid <= 1'b1;
         @(posedge vif.aclk);
         while (!(vif.awready && vif.wready)) begin
