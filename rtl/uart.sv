@@ -171,7 +171,9 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
            if (cpu_if.arvalid && !cpu_if.arready) begin
                cpu_if.arready <= 1;
                read_reg_addr <= uart_reg_addr_e'(cpu_if.araddr);
-               loaded_address <= 1;
+               if (read_reg_addr == UART_REG_RX_DATA) begin
+                   loaded_address <= 1;
+               end
            end else begin
                cpu_if.arready <= 0;
            end
