@@ -15,6 +15,13 @@ package uart_pkg;
     localparam int UART_STAT_FRAME_ERR_BIT  = 4;
     localparam int UART_STAT_OVERRUN_BIT    = 5;
 
+    localparam int UART_STAT_TX_FULL_MASK = 1 << UART_STAT_TX_FULL_BIT;
+    localparam int UART_STAT_TX_EMPTY_MASK = 1 << UART_STAT_TX_EMPTY_BIT;
+    localparam int UART_STAT_RX_EMPTY_MASK = 1 << UART_STAT_RX_EMPTY_BIT;
+    localparam int UART_STAT_RX_FULL_MASK = 1 << UART_STAT_RX_FULL_BIT;
+    localparam int UART_STAT_FRAME_ERR_MASK = 1 << UART_STAT_FRAME_ERR_BIT;
+    localparam int UART_STAT_OVERRUN_MASK = 1 << UART_STAT_OVERRUN_BIT;
+
     localparam int UART_CTRL_S                = 8;
     localparam int UART_CTRL_TX_EMPTY_IE      = 0; 
     localparam int UART_CTRL_RX_NEMPTY_IE     = 1;

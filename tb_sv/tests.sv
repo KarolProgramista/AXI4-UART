@@ -117,4 +117,18 @@ class tests;
         end
     endtask
 
+    task automatic test_status();
+        logic [31:0] status;
+        axi.read(32'(UART_REG_STATUS), status);
+        if (status != UART_STAT_TX_EMPTY_MASK) begin
+            error("WRONG STARTING STATUS", status[7:0]);
+            fail_count++;
+            disable test_status;
+        end
+    endtask
+
+    task automatic test_irq();
+        $display("IRQ TEST");
+    endtask
+
 endclass

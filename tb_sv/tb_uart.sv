@@ -36,11 +36,21 @@ module tb_uart();
         #10;
 
         @(posedge clk);
-
         tester.display_title("Test In Out");
         tester.test_in_out();
         tester.display_stats();
-        #5000;
+
+        @(posedge clk);
+        tester.display_title("Test Status");
+        tester.test_status();
+        tester.display_stats();
+
+        @(posedge clk);
+        tester.display_title("Test IRQ");
+        tester.test_irq();
+        tester.display_stats();
+
+        @(posedge clk);
         
         $display("Total Pass: %0d", tester.total_pass);
         $display("Total Fail: %0d", tester.total_fail);
