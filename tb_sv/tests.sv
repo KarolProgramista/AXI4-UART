@@ -45,16 +45,21 @@ class tests;
     endfunction
 
     function automatic void display_title(string title);
-        $display("#####################");
+        if (VERBOSE == 1)
+            $display("#####################");
+
         $display("# %s #", title);
-        $display("#####################");
+        if (VERBOSE == 1)
+            $display("#####################");
     endfunction
 
     function automatic void display_stats();
-        $display("#####################");
-        $display("# PASS COUNT = %0d #", pass_count);
-        $display("# FAIL COUNT = %0d #", fail_count);
-        $display("#####################");
+        if (VERBOSE == 1)
+            $display("#####################");
+        $display("PASS COUNT = %0d", pass_count);
+        $display("FAIL COUNT = %0d", fail_count);
+        if (VERBOSE == 1)
+            $display("#####################");
         total_pass += pass_count;
         total_fail += fail_count;
 

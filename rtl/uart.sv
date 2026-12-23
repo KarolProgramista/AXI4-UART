@@ -99,7 +99,7 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
                         rx_busy <= 0;
                         if (rx) begin
                             status[UART_STAT_FRAME_ERR_BIT] <= 0;
-                            if (status[UART_STAT_RX_FULL_BIT])
+                            if (status[UART_STAT_RX_FULL_BIT] || status[UART_CTRL_RX_DISABLE])
                                 status[UART_STAT_OVERRUN_BIT] <= 1;
                             else begin
                                 status[UART_STAT_OVERRUN_BIT] <= 0;
@@ -133,7 +133,7 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
             tx_baud_ctr <= 16'h0;
             tx <= 1;
         end else begin
-            if (!tx_busy && !status[UART_STAT_TX_EMPTY_BIT]) begin
+            if (!tx_busy && !status[UART_STAT_TX_EMPTY_BIT] && !status[UART_CTRL_TX_DISABLE]) begin
                 tx_busy <= 1;
                 tx_baud_ctr <= 16'h0;
                 tx_bit_ctr <= 4'h0;

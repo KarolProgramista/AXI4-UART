@@ -29,6 +29,25 @@ package uart_pkg;
     localparam int UART_CTRL_ERR_IE           = 3;
     localparam int UART_CTRL_RX_RST           = 4;
     localparam int UART_CTRL_TX_RST           = 5;
+    localparam int UART_CTRL_TX_DISABLE       = 6;
+    localparam int UART_CTRL_RX_DISABLE       = 7;
+
+    localparam int UART_CTRL_TX_EMPTY_IE_MASK = 
+        1 << UART_CTRL_TX_EMPTY_IE;
+    localparam int UART_CTRL_RX_NEMPTY_IE_MASK = 
+        1 << UART_CTRL_RX_NEMPTY_IE;
+    localparam int UART_CTRL_RX_FULL_IE_MASK = 
+        1 << UART_CTRL_RX_FULL_IE;
+    localparam int UART_CTRL_ERR_IE_MASK = 
+        1 << UART_CTRL_ERR_IE;
+    localparam int UART_CTRL_RX_RST_MASK = 
+        1 << UART_CTRL_RX_RST;
+    localparam int UART_CTRL_TX_RST_MASK = 
+        1 << UART_CTRL_TX_RST;
+    localparam int UART_CTRL_TX_DISABLE_MASK = 
+        1 << UART_CTRL_TX_DISABLE;
+    localparam int UART_CTRL_RX_DISABLE_MASK = 
+        1 << UART_CTRL_RX_DISABLE;
 
     localparam logic [UART_CTRL_S-1:0] DEFAULT_CTRL = 8'h00;
 

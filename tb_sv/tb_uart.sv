@@ -52,6 +52,7 @@ module tb_uart();
 
         @(posedge clk);
         
+        $display("##################################");
         $display("Total Pass: %0d", tester.total_pass);
         $display("Total Fail: %0d", tester.total_fail);
 
