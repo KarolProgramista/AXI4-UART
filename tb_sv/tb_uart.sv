@@ -1,6 +1,7 @@
 import uart_pkg::*;
 
 module tb_uart();
+    localparam int VERBOSE = 0;
 
     logic clk = 0;
     logic reset_n = 1;
@@ -26,12 +27,16 @@ module tb_uart();
     int pass_count = 0;
     int fail_count = 0;
 
+    int total_pass = 0;
+    int total_fail = 0;
+
     function automatic void error(string msg, logic [7:0] data);
         $error("[%0t][%s] DATA=0x%0h",
             $time, msg, data);
     endfunction
 
     function automatic void display(string msg, logic [7:0] data);
+        if (VERBOSE == 0) return;
         $display("[%0t][%s] DATA=0x%0h",
             $time, msg, data);
     endfunction
@@ -39,6 +44,24 @@ module tb_uart();
     function automatic void mismatch(string msg, logic [7:0] expected, logic [7:0] got);
         $display("[%0t][%s] EXPECTED=0x%0h GOT=0x%0h",
             $time, msg, expected, got);
+    endfunction
+
+    function automatic void display_title(string title);
+        $display("#####################");
+        $display("# %s #", title);
+        $display("#####################");
+    endfunction
+
+    function automatic void display_stats();
+        $display("#####################");
+        $display("# PASS COUNT = %0d #", pass_count);
+        $display("# FAIL COUNT = %0d #", fail_count);
+        $display("#####################");
+        total_pass += pass_count;
+        total_fail += fail_count;
+
+        pass_count = 0;
+        fail_count = 0;
     endfunction
 
     function automatic int controlled_push(logic [7:0] data);
@@ -115,8 +138,13 @@ module tb_uart();
 
         @(posedge clk);
 
+        display_title("Test In Out");
         test_in_out();
+        display_stats();
         #5000;
+        
+        $display("Total Pass: %0d", total_pass);
+        $display("Total Fail: %0d", total_fail);
 
         $finish();
     end
