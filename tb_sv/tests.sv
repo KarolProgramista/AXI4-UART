@@ -125,11 +125,18 @@ class tests;
     task automatic test_status();
         logic [31:0] status;
         axi.read(32'(UART_REG_STATUS), status);
-        if (status != UART_STAT_TX_EMPTY_MASK) begin
-            error("WRONG STARTING STATUS", status[7:0]);
+        if (status != (UART_STAT_TX_EMPTY_MASK & UART_STAT_RX_EMPTY_MASK)) begin
+            if (!status[UART_STAT_TX_EMPTY_BIT])
+                error("TX NOT EMPTY", status[7:0]);
+            if (!status[UART_STAT_RX_EMPTY_BIT])
+                error("RX NOT EMPTY", status[7:0]);
+            if (status[UART_STAT_RX_EMPTY_BIT] && status[UART_STAT_TX_EMPTY_BIT])
+                error("WRONG STATUS", status[7:0]);
             fail_count++;
             disable test_status;
         end
+
+        // TODO: Add more tests
     endtask
 
     task automatic test_irq();

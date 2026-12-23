@@ -40,12 +40,12 @@ module tb_uart();
         tester.test_in_out();
         tester.display_stats();
 
-        @(posedge clk);
+        #100;
         tester.display_title("Test Status");
         tester.test_status();
         tester.display_stats();
 
-        @(posedge clk);
+        #100;
         tester.display_title("Test IRQ");
         tester.test_irq();
         tester.display_stats();

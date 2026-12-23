@@ -145,9 +145,9 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
                     tx_bit_ctr <= tx_bit_ctr + 1;
                     if (tx_bit_ctr == 4'h8) begin
                         tx <= 1;
+                        tx_advance <= 1;
                     end else if (tx_bit_ctr > 4'h8) begin
                         tx_busy <= 0;
-                        tx_advance <= 1;
                     end else begin
                         tx <= sending_word[3'(tx_bit_ctr)];
                     end
@@ -171,7 +171,7 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
            if (cpu_if.arvalid && !cpu_if.arready) begin
                cpu_if.arready <= 1;
                read_reg_addr <= uart_reg_addr_e'(cpu_if.araddr);
-               if (read_reg_addr == UART_REG_RX_DATA) begin
+               if (uart_reg_addr_e'(cpu_if.araddr) == UART_REG_RX_DATA) begin
                    loaded_address <= 1;
                end
            end else begin
