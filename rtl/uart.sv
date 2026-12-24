@@ -233,15 +233,27 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
                 cpu_if.bresp <= 2'b00;
                 
                 tx_we <= 0;
-                unique case (write_reg_addr)
-                UART_REG_TX_DATA: begin
-                    tx_data <= 8'(decode_wdata(tx_data));
-                    tx_we <= 1;
+                if (cpu_if.awvalid && !cpu_if.awready) begin
+                    unique case (uart_reg_addr_e'(cpu_if.awaddr))
+                    UART_REG_TX_DATA: begin
+                        tx_data <= 8'(decode_wdata(tx_data));
+                        tx_we <= 1;
+                    end
+                    UART_REG_CONTROL: ctrl <= UART_CTRL_S'(decode_wdata(ctrl));
+                    UART_REG_BAUD_DIV: baud_div <= 16'(decode_wdata(baud_div, .len(8'h2))); 
+                    default: cpu_if.bresp <= 2'b10;
+                    endcase
+                end else begin
+                    unique case (write_reg_addr)
+                    UART_REG_TX_DATA: begin
+                        tx_data <= 8'(decode_wdata(tx_data));
+                        tx_we <= 1;
+                    end
+                    UART_REG_CONTROL: ctrl <= UART_CTRL_S'(decode_wdata(ctrl));
+                    UART_REG_BAUD_DIV: baud_div <= 16'(decode_wdata(baud_div, .len(8'h2))); 
+                    default: cpu_if.bresp <= 2'b10;
+                    endcase
                 end
-                UART_REG_CONTROL: ctrl <= UART_CTRL_S'(decode_wdata(ctrl));
-                UART_REG_BAUD_DIV: baud_div <= 16'(decode_wdata(baud_div, .len(8'h2))); 
-                default: cpu_if.bresp <= 2'b10;
-                endcase
             end else begin
                 cpu_if.wready <= 0;
                 cpu_if.bvalid <= 0;
