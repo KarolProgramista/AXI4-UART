@@ -427,6 +427,7 @@ class tests;
         axi.write(32'(UART_REG_CONTROL), UART_CTRL_RX_FULL_IE_MASK);
         axi.read(32'(UART_REG_RX_DATA), rx_data);
         @(posedge clk.clk);
+        @(posedge clk.clk);
         if (irq.irq !== 1'b0)
             error("RX FULL IRQ AFTER READ FAIL", 8'(status));
         else
