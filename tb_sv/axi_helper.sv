@@ -1,5 +1,3 @@
-typedef class transaction;
-
 class axi_helper;
     virtual axi4_if.master vif;
 

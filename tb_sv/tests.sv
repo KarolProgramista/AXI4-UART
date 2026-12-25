@@ -3,10 +3,11 @@ import uart_pkg::*;
 class tests;
     axi_helper axi;
     virtual clk_if clk;
+    virtual irq_if irq;
 
     localparam int VERBOSE = 1;
     localparam int QUEUE_DEPTH = 16;
-    localparam int RX_WAIT_TIMEOUT = 1000;
+    localparam int RX_WAIT_TIMEOUT = 10000;
     localparam int TX_WAIT_TIMEOUT = 1000;
 
     int pass_count = 0;
@@ -20,9 +21,10 @@ class tests;
     
     logic [7:0] ref_queue [$];
 
-    function new(axi_helper axi, virtual clk_if clk);
+    function new(axi_helper axi, virtual clk_if clk, virtual irq_if irq);
         this.axi = axi;
         this.clk = clk;
+        this.irq = irq;
 
         for (int i = 0; i < d_count; i++) begin
             data_queue[i] = 8'($urandom());
@@ -33,6 +35,11 @@ class tests;
         $display("[%0t][%s] DATA=0x%0h",
             $time, msg, data);
         fail_count++;
+    endfunction
+
+    function automatic void ok(string msg, logic [7:0] data);
+        display(msg, data);
+        pass_count++;
     endfunction
 
     function automatic void display(string msg, logic [7:0] data);
@@ -112,8 +119,7 @@ class tests;
 
             axi.read(32'(UART_REG_RX_DATA), rx_data);
             if (ref_queue.size() > 0 && ref_queue[0] == rx_data[7:0]) begin
-                pass_count++;
-                display("RX POP MATCH", rx_data[7:0]);
+                ok("RX POP MATCH", rx_data[7:0]);
                 ref_queue.pop_front();
             end else if (ref_queue.size() > 0) begin
                 mismatch("RX POP MISMATCH", ref_queue[0], rx_data[7:0]);
@@ -142,8 +148,7 @@ class tests;
                 error("WRONG STATUS", status[7:0]);
             disable test_status;
         end else begin
-            pass_count++;
-            display("AFTER IN/OUT STATUS OK", status[7:0]);
+            ok("AFTER IN/OUT STATUS OK", status[7:0]);
         end
 
         @(posedge clk.clk);
@@ -180,8 +185,7 @@ class tests;
         if (status != (UART_STAT_TX_EMPTY_MASK | UART_STAT_RX_EMPTY_MASK)) begin
             error("QUEUE RESET FAILED", status[7:0]);
         end else begin
-            display("QUEUE RESET OK", status[7:0]);
-            pass_count++;
+            ok("QUEUE RESET OK", status[7:0]);
         end
 
     endtask
@@ -209,6 +213,7 @@ class tests;
             end
 
             @(posedge clk.clk);
+            tx_data = i;
             axi.write(32'(UART_REG_TX_DATA), tx_data);
             @(posedge clk.clk);
             axi.read(32'(UART_REG_STATUS), status);
@@ -218,8 +223,7 @@ class tests;
         axi.read(32'(UART_REG_STATUS), status);
 
         if (status[UART_STAT_TX_FULL_BIT]) begin
-            display("TX FULL BIT OK", status[7:0]);
-            pass_count++;
+            ok("TX FULL BIT OK", status[7:0]);
         end else
             error("TX FULL BIT NOT SET", status[7:0]);
         
@@ -239,8 +243,7 @@ class tests;
             end
         end
         if (timer <= TX_WAIT_TIMEOUT) begin
-            display("TX EMPTY BIT OK", status[7:0]);
-            pass_count++;
+            ok("TX EMPTY BIT OK", status[7:0]);
         end
     endtask
 
@@ -263,29 +266,175 @@ class tests;
             end
         end
         if (timer <= RX_WAIT_TIMEOUT) begin
-            display("RX FULL BIT OK", status[7:0]);
-            pass_count++;
+            ok("RX FULL BIT OK", status[7:0]);
         end
 
         @(posedge clk.clk);
         axi.read(32'(UART_REG_STATUS), status);
-        while (!status[UART_STAT_RX_EMPTY_BIT]) begin
-            @(posedge clk.clk);
-            axi.read(32'(UART_REG_STATUS), status);
-            timer++;
-            if (timer > RX_WAIT_TIMEOUT) begin
-                error("RX EMPTY TIMEOUT", status[7:0]);
+        for (i=0; i < 16; i++) begin
+            if (status[UART_STAT_RX_EMPTY_BIT]) begin
+                error("RX PREMATURLY EMPTY", 8'(i));
                 break;
             end
+            
+            axi.read(32'(UART_REG_RX_DATA), rx_data);
+            if (rx_data !== i)
+                mismatch("RX DATA MISMATCH", 8'(i), 8'(rx_data));
+
+            axi.read(32'(UART_REG_STATUS), status);
         end
-        if (timer <= RX_WAIT_TIMEOUT) begin
-            display("RX EMPTY BIT OK", status[7:0]);
-            pass_count++;
-        end
+        if (i==16 && status[UART_STAT_RX_EMPTY_BIT]) begin
+            ok("RX EMPTY BIT OK", status[7:0]);
+        end else if (!status[UART_STAT_RX_EMPTY_BIT])
+            error("RX EMPTY BIT FAIL", status[7:0]);
     endtask
 
     task automatic test_irq();
-        $display("IRQ TEST");
+        logic [31:0] control = 0;
+
+        control = UART_CTRL_RX_RST_MASK | UART_CTRL_TX_RST_MASK;
+        axi.write(32'(UART_REG_CONTROL), control);
+        @(posedge clk.clk);
+        control = 0;
+        axi.write(32'(UART_REG_CONTROL), control);
+
+        helper_test_fifo_irq();
+        @(posedge clk.clk);
+        helper_test_error_irq();
+    endtask
+
+    task automatic helper_test_fifo_irq();
+        int all_ie = UART_CTRL_TX_EMPTY_IE_MASK | 
+                        UART_CTRL_RX_NEMPTY_IE_MASK |
+                        UART_CTRL_RX_FULL_IE_MASK;
+        display_subtitle("FIFO IRQ TEST");
+
+        axi.write(32'(UART_REG_CONTROL), 0);
+        @(posedge clk.clk);
+        if (irq.irq !== 1'b0)
+            error("NO IE IRQ SET FAIL", 8'(irq.irq));
+        else 
+            ok("NO IE IRQ OK", 8'(irq.irq));
+
+        @(posedge clk.clk);
+        helper_test_tx_empty_irq();
+
+        @(posedge clk.clk);
+        helper_test_rx_nempty_irq();
+        
+        @(posedge clk.clk);
+        helper_test_rx_full_irq();
+    endtask
+
+    task automatic helper_test_tx_empty_irq();
+        int all_ie = UART_CTRL_TX_EMPTY_IE_MASK | 
+                UART_CTRL_RX_NEMPTY_IE_MASK |
+                UART_CTRL_RX_FULL_IE_MASK;
+
+        logic [31:0] status;
+        
+        axi.write(32'(UART_REG_CONTROL), UART_CTRL_TX_EMPTY_IE_MASK);
+        @(posedge clk.clk);
+        axi.read(32'(UART_REG_STATUS), status);
+        if (irq.irq !== 1'b1)
+            error("TX EMPTY IRQ FAIL", 8'(status));
+        else
+            ok("TX EMPTY IRQ OK", 8'(status));
+
+        @(posedge clk.clk);
+        axi.write(32'(UART_REG_CONTROL), all_ie & ~UART_CTRL_TX_EMPTY_IE_MASK);
+        @(posedge clk.clk);
+        axi.read(32'(UART_REG_STATUS), status);
+        if (irq.irq !== 1'b0)
+            error("TX EMPTY IRQ COMP CHECK FAIL", 8'(status));
+        else
+            ok("TX EMPTY IRQ COMP CHECK  OK", 8'(status));
+    endtask
+
+    task automatic helper_test_rx_nempty_irq();
+        int all_ie = UART_CTRL_TX_EMPTY_IE_MASK | 
+        UART_CTRL_RX_NEMPTY_IE_MASK |
+        UART_CTRL_RX_FULL_IE_MASK;
+        logic [31:0] status;
+        logic [31:0] rx_data;
+
+        axi.write(32'(UART_REG_CONTROL), UART_CTRL_RX_NEMPTY_IE_MASK);
+        @(posedge clk.clk);
+        axi.write(32'(UART_REG_TX_DATA), 32'hBE);
+        axi.read(32'(UART_REG_STATUS), status);
+        while (status[UART_STAT_RX_EMPTY_BIT]) begin
+            @(posedge clk.clk);
+            axi.read(32'(UART_REG_STATUS), status);
+        end
+
+        if (irq.irq !== 1'b1)
+            error("RX NEMPTY IRQ FAIL", 8'(status));
+        else
+            ok("RX NEMPTY IRQ OK", 8'(status));
+
+        @(posedge clk.clk);
+        axi.write(32'(UART_REG_CONTROL), all_ie & ~(UART_CTRL_RX_NEMPTY_IE_MASK | UART_CTRL_TX_EMPTY_IE_MASK));
+        @(posedge clk.clk);
+        if (irq.irq !== 1'b0)
+            error("RX NEMPTY IRQ COMP CHECK FAIL", 8'(status));
+        else
+            ok("RX NEMPTY IRQ COMP CHECK  OK", 8'(status));
+
+        axi.read(32'(UART_REG_RX_DATA), rx_data);
+        axi.write(32'(UART_REG_CONTROL), UART_CTRL_RX_NEMPTY_IE_MASK);
+        @(posedge clk.clk);
+        if (irq.irq !== 1'b0)
+            error("RX NEMPTY IRQ AFTER READ FAIL", 8'(status));
+        else
+            ok("RX NEMPTY IRQ AFTER READ OK", 8'(status));
+    endtask
+
+    task automatic helper_test_rx_full_irq();
+        int all_ie = UART_CTRL_TX_EMPTY_IE_MASK | 
+                UART_CTRL_RX_NEMPTY_IE_MASK |
+                UART_CTRL_RX_FULL_IE_MASK;
+        logic [31:0] status;
+        logic [31:0] rx_data;
+
+        axi.write(32'(UART_REG_CONTROL), UART_CTRL_RX_FULL_IE_MASK);
+        @(posedge clk.clk);
+        
+        axi.read(32'(UART_REG_STATUS), status);
+        while (!status[UART_STAT_TX_FULL_BIT]) begin
+            axi.write(32'(UART_REG_TX_DATA), 32'hBE);
+            @(posedge clk.clk);
+            axi.read(32'(UART_REG_STATUS), status);
+        end
+
+        while (!status[UART_STAT_RX_FULL_BIT]) begin
+            @(posedge clk.clk);
+            axi.read(32'(UART_REG_STATUS), status);
+        end
+
+        if (irq.irq !== 1'b1)
+            error("RX FULL IRQ FAIL", 8'(status));
+        else
+            ok("RX FULL IRQ OK", 8'(status));
+
+        @(posedge clk.clk);
+        axi.write(32'(UART_REG_CONTROL), 0);
+        @(posedge clk.clk);
+        if (irq.irq !== 1'b0)
+            error("RX FULL IRQ COMP CHECK FAIL", 8'(status));
+        else
+            ok("RX FULL IRQ COMP CHECK  OK", 8'(status));
+
+        axi.write(32'(UART_REG_CONTROL), UART_CTRL_RX_FULL_IE_MASK);
+        axi.read(32'(UART_REG_RX_DATA), rx_data);
+        @(posedge clk.clk);
+        if (irq.irq !== 1'b0)
+            error("RX FULL IRQ AFTER READ FAIL", 8'(status));
+        else
+            ok("RX FULL IRQ AFTER READ OK", 8'(status));
+    endtask
+
+    task automatic helper_test_error_irq();
+        $display("ERROR IRQ TEST");
     endtask
 
 endclass

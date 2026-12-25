@@ -1,8 +1,9 @@
 import uart_pkg::*;
 
-typedef class tests;
-
 interface clk_if(input logic clk); endinterface
+interface irq_if(input logic irq); endinterface
+
+typedef class tests;
 
 module tb_uart();
     logic clk = 0;
@@ -15,6 +16,8 @@ module tb_uart();
     
     axi4_if uart_if  (.aresetn(reset_n), .aclk(clk));
     clk_if clk_if_inst(.clk(clk));
+    irq_if irq_if_inst(.irq(irq));
+
     uart dut(.cpu_if(uart_if.slave), .irq(irq), .tx(tx), .rx(tx));
 
     axi_helper axi;
@@ -27,7 +30,7 @@ module tb_uart();
 
     initial begin
         axi = new(uart_if.master);
-        tester = new(axi, clk_if_inst);
+        tester = new(axi, clk_if_inst, irq_if_inst);
 
         #10;
         reset_n <= 0;

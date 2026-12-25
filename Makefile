@@ -56,7 +56,7 @@ v-coverage: v-simulate
 	@echo "Annotated report saved in logs/annotated/"
 
 v-lint:
-	verilator --lint-only -Wall --Wno-UNUSED --top-module $(VL_TOP) -Irtl $(RTL_SRC) 2>&1 | tee lint.txt
+	verilator --lint-only -Wall --Wno-UNUSED -Wno-IMPORTSTAR --top-module $(VL_TOP) -Irtl $(RTL_SRC) 2>&1 | tee lint.txt
 	grep -n "UNOPTFLAT\|LATCH\|MULTIDRIVEN\|COMBDLY\|CLKDATA" lint.txt || true
 
 v-build-dbg:

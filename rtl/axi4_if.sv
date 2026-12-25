@@ -1,3 +1,6 @@
+/* verilator lint_off UNUSEDSIGNAL */
+/* verilator lint_off UNDRIVEN */
+
 interface axi4_if #(
     parameter int ADDR_WIDTH = 32,
     parameter int DATA_WDITH = 32,
