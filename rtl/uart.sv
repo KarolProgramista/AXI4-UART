@@ -1,6 +1,5 @@
 import uart_pkg::*;
 
-// TODO: Split status into spearete regs for synth
 module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
             (axi4_if.slave cpu_if, output logic irq, output logic tx, input logic rx);
     logic [7:0] tx_data;
@@ -10,6 +9,13 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
     logic [15:0] baud_div;
     uart_reg_addr_e read_reg_addr;
     uart_reg_addr_e write_reg_addr;
+
+    logic status_tx_full;
+    logic status_tx_empty;
+    logic status_rx_full;
+    logic status_rx_empty;
+    logic status_frame_err;
+    logic status_overrun;
 
     logic [7:0] rec_word;
     logic [7:0] sending_word;
@@ -39,23 +45,30 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
     sync_fifo #(8, TX_DEPTH) tx_fifo 
         (.clk(cpu_if.aclk), .reset_n(tx_reset_n), .data_in(tx_data), .we(tx_we), .advance(tx_advance), 
         .data_out(sending_word), 
-        .full(status[UART_STAT_TX_FULL_BIT]), .empty(status[UART_STAT_TX_EMPTY_BIT]));
+        .full(status_tx_full), .empty(status_tx_empty));
     
     sync_fifo #(8, RX_DEPTH) rx_fifo 
         (.clk(cpu_if.aclk), .reset_n(rx_reset_n), .data_in(rec_word), .we(rx_we), .advance(rx_advance), 
         .data_out(rx_data), 
-        .full(status[UART_STAT_RX_FULL_BIT]), .empty(status[UART_STAT_RX_EMPTY_BIT]));
+        .full(status_rx_full), .empty(status_rx_empty));
 
     assign rx_reset_n = ~ctrl[UART_CTRL_RX_RST] & cpu_if.aresetn;
     assign tx_reset_n = ~ctrl[UART_CTRL_TX_RST] & cpu_if.aresetn;
     assign rx_sampling_baud_div = baud_div/16'(UART_OVERSAMPLING_RATE);
     assign cpu_if.rresp = 2'b00;
 
-    assign irq = cpu_if.aresetn ? (ctrl[UART_CTRL_TX_EMPTY_IE] && status[UART_STAT_TX_EMPTY_BIT]) ||
-                 (ctrl[UART_CTRL_RX_NEMPTY_IE] && !status[UART_STAT_RX_EMPTY_BIT]) ||
-                 (ctrl[UART_CTRL_RX_FULL_IE] && status[UART_STAT_RX_FULL_BIT]) ||
-                 (ctrl[UART_CTRL_ERR_IE] && (status[UART_STAT_FRAME_ERR_BIT] || status[UART_STAT_OVERRUN_BIT])) 
+    assign irq = cpu_if.aresetn ? (ctrl[UART_CTRL_TX_EMPTY_IE] && status_tx_empty) ||
+                 (ctrl[UART_CTRL_RX_NEMPTY_IE] && !status_rx_empty) ||
+                 (ctrl[UART_CTRL_RX_FULL_IE] && status_rx_full) ||
+                 (ctrl[UART_CTRL_ERR_IE] && (status_frame_err || status_overrun)) 
                  : 1'b0;
+
+    assign status[UART_STAT_TX_FULL_BIT] = status_tx_full;
+    assign status[UART_STAT_TX_EMPTY_BIT] = status_tx_empty;
+    assign status[UART_STAT_RX_FULL_BIT] = status_rx_full;
+    assign status[UART_STAT_RX_EMPTY_BIT] = status_rx_empty;
+    assign status[UART_STAT_FRAME_ERR_BIT] = status_frame_err;
+    assign status[UART_STAT_OVERRUN_BIT] = status_overrun;
 
     always_ff @(posedge cpu_if.aclk or negedge cpu_if.aresetn) begin
         if (!cpu_if.aresetn) begin
@@ -98,15 +111,15 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
                     if (rx_bit_ctr == 4'h8) begin
                         rx_busy <= 0;
                         if (rx) begin
-                            status[UART_STAT_FRAME_ERR_BIT] <= 0;
-                            if (status[UART_STAT_RX_FULL_BIT] || ctrl[UART_CTRL_RX_DISABLE])
-                                status[UART_STAT_OVERRUN_BIT] <= 1;
+                            status_frame_err <= 0;
+                            if (status_rx_full || ctrl[UART_CTRL_RX_DISABLE])
+                                status_overrun <= 1;
                             else begin
-                                status[UART_STAT_OVERRUN_BIT] <= 0;
+                                status_overrun <= 0;
                                 rx_we <= 1;
                             end
                         end else
-                            status[UART_STAT_FRAME_ERR_BIT] <= 1;
+                            status_frame_err <= 1;
                     end else begin
                         rx_sampling_ctr <= 4'h0;
                         rx_bit_ctr <= rx_bit_ctr + 1;
@@ -133,7 +146,7 @@ module uart #(parameter int TX_DEPTH=16, parameter int RX_DEPTH=16)
             tx_baud_ctr <= 16'h0;
             tx <= 1;
         end else begin
-            if (!tx_busy && !status[UART_STAT_TX_EMPTY_BIT] && !ctrl[UART_CTRL_TX_DISABLE]) begin
+            if (!tx_busy && !status_tx_empty && !ctrl[UART_CTRL_TX_DISABLE]) begin
                 tx_busy <= 1;
                 tx_baud_ctr <= 16'h0;
                 tx_bit_ctr <= 4'h0;
