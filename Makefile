@@ -38,16 +38,6 @@ v-build: v-check
 v-simulate: v-build
 	./obj_dir/V$(TB_TOP)
 
-yo-synth:
-	mkdir -p netlist
-	$(YOSYS) -s synth.ys | tee synth.log
-
-v-sim-synth: yo-synth
-	$(VERILATOR) $(SYNTH_VFLAGS) -I$(RTL_DIR) -I$(TB_DIR) \
-		netlist/cache_synth_netlist.v $(TB_SRC) \
-		--top-module $(TB_TOP) -o Vcache_synth
-	./obj_dir/Vcache_synth
-
 v-coverage: v-simulate
 	@echo "--- GENERATING COVERAGE REPORT ---"
 	$(COVERAGE_TOOL) --annotate-min 1 coverage.dat
