@@ -7,8 +7,9 @@ class tests;
 
     localparam int VERBOSE = 1;
     localparam int QUEUE_DEPTH = 16;
-    localparam int RX_WAIT_TIMEOUT = 10000;
-    localparam int TX_WAIT_TIMEOUT = 1000;
+    localparam int RX_WAIT_TIMEOUT =  10000;
+    localparam int TX_WAIT_TIMEOUT =  1000;
+    localparam int IRQ_WAIT_TIMEOUT = 10000;
 
     int pass_count = 0;
     int fail_count = 0;
@@ -435,7 +436,57 @@ class tests;
     endtask
 
     task automatic helper_test_error_irq();
-        $display("ERROR IRQ TEST");
+        logic [31:0] status;
+        logic [31:0] rx_data;
+        int timer;
+
+        display_subtitle("ERROR IRQ TEST");
+
+        axi.write(32'(UART_REG_CONTROL), UART_CTRL_ERR_IE_MASK);
+
+        if(irq.irq !== 1'b0)
+            error("EMPTY RX OVERRUN IRQ FAIL", 8'(status));
+
+        @(posedge clk.clk);
+        axi.read(32'(UART_REG_STATUS), status);
+        while (!status[UART_STAT_TX_FULL_BIT]) begin
+            @(negedge clk.clk);
+            axi.write(32'(UART_REG_TX_DATA), 32'hBE);
+
+            @(posedge clk.clk);
+            axi.read(32'(UART_REG_STATUS), status);
+        end
+
+        if(irq.irq !== 1'b0)
+            error("AFTER WRITE OVERRUN IRQ FAIL", 8'(status));
+
+        @(posedge clk.clk);
+        axi.read(32'(UART_REG_STATUS), status);
+        while(!status[UART_STAT_RX_FULL_BIT]) begin
+            @(posedge clk.clk);
+            axi.read(32'(UART_REG_STATUS), status);
+        end
+
+        if(irq.irq !== 1'b0)
+            error("RX FULL IRQ FAIL", 8'(status));
+
+        @(posedge clk.clk);
+        axi.write(32'(UART_REG_TX_DATA), 32'hBE);
+        timer = 0;
+        while(!irq.irq && timer < IRQ_WAIT_TIMEOUT) begin
+            @(posedge clk.clk);
+            timer++;
+        end
+        axi.read(32'(UART_REG_STATUS), status);
+        if(timer >= IRQ_WAIT_TIMEOUT)
+            error("OVERRUN ERROR IRQ TIMEOUT", 8'(status));
+        else
+            ok("OVERRUN ERROR IRQ RECEIVED", 8'(status));
+
+        if(!status[UART_STAT_OVERRUN_BIT])
+            error("OVERRUN ERROR IRQ STATUS FAIL", 8'(status));
+        else
+            ok("OVERRUN ERROR IRQ STATUS OK", 8'(status));
     endtask
 
 endclass
